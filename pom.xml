@@ -82,7 +82,7 @@
     <version.slf4j>2.0.20</version.slf4j>
     <version.picocli>4.7.7</version.picocli>
     <version.jline>4.7.0</version.jline>
-    <version.domtrip>1.8.0</version.domtrip>
+    <version.domtrip>1.9.0</version.domtrip>
     <version.groovy>6.0.0</version.groovy>
   </properties>
 

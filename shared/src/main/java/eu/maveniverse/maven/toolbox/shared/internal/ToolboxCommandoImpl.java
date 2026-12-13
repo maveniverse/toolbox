@@ -66,6 +66,8 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.text.CharacterIterator;
 import java.text.StringCharacterIterator;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -1885,16 +1887,61 @@ public class ToolboxCommandoImpl implements ToolboxCommando {
             String context,
             Source<Artifact> artifactSource,
             Predicate<Version> versionPredicate,
-            BiFunction<Artifact, List<Version>, String> versionSelector)
+            BiFunction<Artifact, List<Version>, String> versionSelector,
+            Duration cooldown)
             throws Exception {
         List<Artifact> artifacts = artifactSource.get().toList();
         HashMap<Artifact, List<Version>> result = new HashMap<>();
         output.marker(Output.Verbosity.NORMAL)
                 .emphasize("Checking newest versions of {} ({})")
                 .say(context, artifacts.size());
+        ArrayList<SearchBackend> searchBackends = new ArrayList<>();
+        if (cooldown != null) {
+            for (RemoteRepository remoteRepository : this.context.remoteRepositories()) {
+                searchBackends.add(toolboxSearchApi.getRemoteRepositoryBackend(
+                        this.context.repositorySystemSession(), remoteRepository, null));
+            }
+        }
+        try {
+            versions(artifacts, versionPredicate, versionSelector, cooldown, searchBackends, result);
+        } finally {
+            for (SearchBackend searchBackend : searchBackends) {
+                searchBackend.close();
+            }
+        }
+        return Result.success(result);
+    }
+
+    private void versions(
+            List<Artifact> artifacts,
+            Predicate<Version> versionPredicate,
+            BiFunction<Artifact, List<Version>, String> versionSelector,
+            Duration cooldown,
+            List<SearchBackend> searchBackends,
+            Map<Artifact, List<Version>> result)
+            throws Exception {
+        Instant cutoff = cooldown != null ? Instant.now().minus(cooldown) : null;
         for (Artifact artifact : artifacts) {
-            List<Version> all = toolboxResolver.findAllVersions(artifact, versionPredicate);
-            List<Version> newer = toolboxResolver.findNewerVersions(artifact, versionPredicate);
+            List<Version> all = new ArrayList<>(toolboxResolver.findAllVersions(artifact, versionPredicate));
+            List<Version> newer = new ArrayList<>(toolboxResolver.findNewerVersions(artifact, versionPredicate));
+            if (cutoff != null) {
+                // only newer versions are checked: older ones cannot be update targets
+                List<Version> young = new ArrayList<>();
+                for (Version version : newer) {
+                    Instant published =
+                            toolboxSearchApi.publishDate(searchBackends, artifact.setVersion(version.toString()));
+                    if (published != null && published.isAfter(cutoff)) {
+                        young.add(version);
+                    }
+                }
+                if (!young.isEmpty()) {
+                    output.marker(Output.Verbosity.SUGGEST)
+                            .detail("  Ignored due to cooldown: {}")
+                            .say(young.stream().map(Object::toString).collect(Collectors.joining(", ")));
+                    all.removeAll(young);
+                    newer.removeAll(young);
+                }
+            }
             result.put(artifact, newer);
             if (!all.isEmpty()) {
                 String selected = versionSelector.apply(artifact, all);
@@ -1916,7 +1963,6 @@ public class ToolboxCommandoImpl implements ToolboxCommando {
                     .outstanding("* {} is up to date")
                     .say(ArtifactIdUtils.toId(artifact));
         }
-        return Result.success(result);
     }
 
     // non-artifacts

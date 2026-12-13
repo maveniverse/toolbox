@@ -47,6 +47,12 @@ public class VersionsMojo extends MPPluginMojoSupport {
     private String artifactVersionSelectorSpec;
 
     /**
+     * Cooldown as ISO-8601 duration (like 'P7D'): newer versions published less than this ago are ignored. Not set by default.
+     */
+    @Parameter(property = "cooldown")
+    private String cooldown;
+
+    /**
      * Perform check for effective POM (including all DM entries imported from BOMs as well).
      */
     @Parameter(property = "effective", defaultValue = "false")
@@ -93,7 +99,8 @@ public class VersionsMojo extends MPPluginMojoSupport {
                         extensionsScope.name().toLowerCase(Locale.ROOT) + " extensions",
                         () -> coreExtensionsDiscovered.getData().orElseThrow().stream(),
                         artifactVersionMatcher,
-                        artifactVersionSelector)
+                        artifactVersionSelector,
+                        parseDuration(cooldown))
                 : Result.success(Map.of());
 
         Result<Map<Artifact, List<Version>>> extensions = toolboxCommando.versions(
@@ -101,7 +108,8 @@ public class VersionsMojo extends MPPluginMojoSupport {
                 () -> allProjectExtensionsAsResolutionRoots(toolboxCommando).stream()
                         .map(ResolutionRoot::getArtifact),
                 artifactVersionMatcher,
-                artifactVersionSelector);
+                artifactVersionSelector,
+                parseDuration(cooldown));
 
         AtomicReference<Artifact> parentArtifact = new AtomicReference<>(null);
         if (mavenSession.getRequest().isProjectPresent()
@@ -116,7 +124,11 @@ public class VersionsMojo extends MPPluginMojoSupport {
         Result<Map<Artifact, List<Version>>> parents = null;
         if (parentArtifact.get() != null) {
             parents = toolboxCommando.versions(
-                    "parent", () -> Stream.of(parentArtifact.get()), artifactVersionMatcher, artifactVersionSelector);
+                    "parent",
+                    () -> Stream.of(parentArtifact.get()),
+                    artifactVersionMatcher,
+                    artifactVersionSelector,
+                    parseDuration(cooldown));
         }
 
         // Collect plugins per scope (null = main build, non-null = profile id)
@@ -129,25 +141,29 @@ public class VersionsMojo extends MPPluginMojoSupport {
                 "managed plugins",
                 () -> distinctArtifacts(managedPluginsPerScope).stream().filter(ArtifactMatcher.any()),
                 artifactVersionMatcher,
-                artifactVersionSelector);
+                artifactVersionSelector,
+                parseDuration(cooldown));
         Result<Map<Artifact, List<Version>>> plugins = toolboxCommando.versions(
                 "plugins",
                 () -> distinctArtifacts(pluginsPerScope).stream().filter(ArtifactMatcher.any()),
                 artifactVersionMatcher,
-                artifactVersionSelector);
+                artifactVersionSelector,
+                parseDuration(cooldown));
 
         Result<Map<Artifact, List<Version>>> managedDependencies = toolboxCommando.versions(
                 "managed dependencies",
                 () -> projectManagedDependenciesAsResolutionRoots(effective, DependencyMatcher.any()).stream()
                         .map(ResolutionRoot::getArtifact),
                 artifactVersionMatcher,
-                artifactVersionSelector);
+                artifactVersionSelector,
+                parseDuration(cooldown));
         Result<Map<Artifact, List<Version>>> dependencies = toolboxCommando.versions(
                 "dependencies",
                 () -> projectDependenciesAsResolutionRoots(DependencyMatcher.any()).stream()
                         .map(ResolutionRoot::getArtifact),
                 artifactVersionMatcher,
-                artifactVersionSelector);
+                artifactVersionSelector,
+                parseDuration(cooldown));
 
         if (apply) {
             List<Artifact> coreExtensionsUpdates =

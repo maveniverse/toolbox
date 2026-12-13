@@ -31,8 +31,6 @@ import java.util.concurrent.atomic.DoubleAdder;
 import java.util.function.BiFunction;
 import java.util.function.Predicate;
 import org.apache.maven.search.api.SearchBackend;
-import org.apache.maven.search.api.SearchRequest;
-import org.apache.maven.search.api.SearchResponse;
 import org.eclipse.aether.artifact.Artifact;
 import org.eclipse.aether.deployment.DeploymentException;
 import org.eclipse.aether.resolution.VersionRangeResolutionException;
@@ -182,12 +180,12 @@ public final class LibYearSink implements Artifacts.Sink {
             String latestVersion = currentVersion;
             Instant latestVersionInstant = null;
             try {
-                currentVersionInstant = artifactPublishDate(artifact);
+                currentVersionInstant = toolboxSearchApi.publishDate(searchBackends, artifact);
                 allVersions = toolboxResolver.findNewerVersions(artifact, versionFilter);
                 latestVersion = versionSelector.apply(artifact, allVersions);
                 latestVersionInstant = Objects.equals(currentVersion, latestVersion)
                         ? currentVersionInstant
-                        : artifactPublishDate(artifact.setVersion(latestVersion));
+                        : toolboxSearchApi.publishDate(searchBackends, artifact.setVersion(latestVersion));
             } catch (VersionRangeResolutionException e) {
                 // ignore
             } catch (IOException e) {
@@ -310,19 +308,5 @@ public final class LibYearSink implements Artifacts.Sink {
                 }
             });
         }
-    }
-
-    private Instant artifactPublishDate(Artifact artifact) throws IOException {
-        for (SearchBackend backend : searchBackends) {
-            SearchRequest searchRequest = new SearchRequest(toolboxSearchApi.toRrQuery(artifact));
-            SearchResponse searchResponse = backend.search(searchRequest);
-            if (searchResponse.getCurrentHits() > 0) {
-                Long lastUpdated = searchResponse.getPage().get(0).getLastUpdated();
-                if (lastUpdated != null) {
-                    return Instant.ofEpochMilli(lastUpdated);
-                }
-            }
-        }
-        return null;
     }
 }

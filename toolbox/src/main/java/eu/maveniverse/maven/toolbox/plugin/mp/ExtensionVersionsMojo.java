@@ -45,6 +45,12 @@ public class ExtensionVersionsMojo extends MPPluginMojoSupport {
     private String artifactVersionSelectorSpec;
 
     /**
+     * Cooldown as ISO-8601 duration (like 'P7D'): newer versions published less than this ago are ignored. Not set by default.
+     */
+    @Parameter(property = "cooldown")
+    private String cooldown;
+
+    /**
      * Apply results to POM.
      */
     @Parameter(property = "apply")
@@ -65,7 +71,8 @@ public class ExtensionVersionsMojo extends MPPluginMojoSupport {
                         .map(ResolutionRoot::getArtifact)
                         .filter(artifactMatcher),
                 artifactVersionMatcher,
-                artifactVersionSelector);
+                artifactVersionSelector,
+                parseDuration(cooldown));
 
         if (apply) {
             List<Artifact> extensionUpdates =

@@ -42,6 +42,12 @@ public class CoreExtensionVersionsMojo extends MPMojoSupport {
     private String artifactVersionSelectorSpec;
 
     /**
+     * Cooldown as ISO-8601 duration (like 'P7D'): newer versions published less than this ago are ignored. Not set by default.
+     */
+    @Parameter(property = "cooldown")
+    private String cooldown;
+
+    /**
      * The scope where to look for core extensions ("project", "user" or "install").
      */
     @Parameter(property = "scope", defaultValue = "project")
@@ -92,7 +98,8 @@ public class CoreExtensionVersionsMojo extends MPMojoSupport {
                 extensionsScope.name().toLowerCase(Locale.ROOT) + " extensions",
                 () -> extensionsResult.getData().orElseThrow().stream(),
                 artifactVersionMatcher,
-                artifactVersionSelector);
+                artifactVersionSelector,
+                parseDuration(cooldown));
 
         if (apply) {
             List<Artifact> extensionsUpdates =

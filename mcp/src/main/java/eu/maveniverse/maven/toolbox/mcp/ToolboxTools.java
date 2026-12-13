@@ -30,6 +30,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.OutputStream;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import org.eclipse.aether.artifact.DefaultArtifact;
@@ -61,14 +62,21 @@ public class ToolboxTools {
     }
 
     @Tool(description = "Get the Maven Artifact any newer versions than the one specified.")
-    String artifactNewerAnyVersions(@ToolArg(description = "The artifact as groupId:artifactId:version") String gav) {
+    String artifactNewerAnyVersions(
+            @ToolArg(description = "The artifact as groupId:artifactId:version") String gav,
+            @ToolArg(
+                            description =
+                                    "Optional cooldown as ISO-8601 duration (like P7D): newer versions published less than this ago are ignored",
+                            required = false)
+                    String cooldown) {
         ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
         try (ToolboxCommandoImpl toolboxCommando = createToolboxCommando(outputStream)) {
             toolboxCommando.versions(
                     "artifact",
                     ArtifactSources.gavArtifactSource(gav),
                     ArtifactVersionMatcher.any(),
-                    ArtifactVersionSelector.contextualSnapshotsAndPreviews(ArtifactVersionSelector.last()));
+                    ArtifactVersionSelector.contextualSnapshotsAndPreviews(ArtifactVersionSelector.last()),
+                    cooldown == null || cooldown.isBlank() ? null : Duration.parse(cooldown));
         } catch (Exception e) {
             throw new ToolCallException(e.toString(), e);
         }
@@ -76,14 +84,21 @@ public class ToolboxTools {
     }
 
     @Tool(description = "Get the Maven Artifact same major newer versions than the one specified.")
-    String artifactNewerMajorVersions(@ToolArg(description = "The artifact as groupId:artifactId:version") String gav) {
+    String artifactNewerMajorVersions(
+            @ToolArg(description = "The artifact as groupId:artifactId:version") String gav,
+            @ToolArg(
+                            description =
+                                    "Optional cooldown as ISO-8601 duration (like P7D): newer versions published less than this ago are ignored",
+                            required = false)
+                    String cooldown) {
         ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
         try (ToolboxCommandoImpl toolboxCommando = createToolboxCommando(outputStream)) {
             toolboxCommando.versions(
                     "artifact",
                     ArtifactSources.gavArtifactSource(gav),
                     ArtifactVersionMatcher.any(),
-                    ArtifactVersionSelector.contextualSnapshotsAndPreviews(ArtifactVersionSelector.major()));
+                    ArtifactVersionSelector.contextualSnapshotsAndPreviews(ArtifactVersionSelector.major()),
+                    cooldown == null || cooldown.isBlank() ? null : Duration.parse(cooldown));
         } catch (Exception e) {
             throw new ToolCallException(e.toString(), e);
         }

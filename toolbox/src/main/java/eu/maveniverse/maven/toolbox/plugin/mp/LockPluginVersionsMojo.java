@@ -64,6 +64,16 @@ public class LockPluginVersionsMojo extends MPPluginMojoSupport {
     private String artifactVersionSelectorSpec;
 
     /**
+     * Cooldown as ISO-8601 duration (like 'P7D'): newer versions published less than this ago are ignored. Not set by default.
+     */
+    @CommandLine.Option(
+            names = {"--cooldown"},
+            description =
+                    "Cooldown as ISO-8601 duration (like 'P7D'): newer versions published less than this ago are ignored. Not set by default.")
+    @Parameter(property = "cooldown")
+    private String cooldown;
+
+    /**
      * Apply results to POM.
      */
     @Parameter(property = "apply")
@@ -86,7 +96,8 @@ public class LockPluginVersionsMojo extends MPPluginMojoSupport {
                             .map(ResolutionRoot::getArtifact)
                             .filter(artifactMatcher),
                     artifactVersionMatcher,
-                    artifactVersionSelector);
+                    artifactVersionSelector,
+                    parseDuration(cooldown));
             if (managedPlugins.isSuccess()) {
                 allPlugins.putAll(managedPlugins.getData().orElseThrow());
             } else {
@@ -98,7 +109,8 @@ public class LockPluginVersionsMojo extends MPPluginMojoSupport {
                             .map(ResolutionRoot::getArtifact)
                             .filter(artifactMatcher),
                     artifactVersionMatcher,
-                    artifactVersionSelector);
+                    artifactVersionSelector,
+                    parseDuration(cooldown));
             if (plugins.isSuccess()) {
                 allPlugins.putAll(plugins.getData().orElseThrow());
             } else {

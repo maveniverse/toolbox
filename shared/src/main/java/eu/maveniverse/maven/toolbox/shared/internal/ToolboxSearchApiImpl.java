@@ -259,6 +259,22 @@ public class ToolboxSearchApiImpl implements ToolboxSearchApi {
         return result;
     }
 
+    /**
+     * Returns the publish date of the artifact using first backend that knows it, or {@code null} if none knows it.
+     */
+    public Instant publishDate(Collection<SearchBackend> backends, Artifact artifact) throws IOException {
+        for (SearchBackend backend : backends) {
+            SearchResponse searchResponse = backend.search(new SearchRequest(toRrQuery(artifact)));
+            if (searchResponse.getCurrentHits() > 0) {
+                Long lastUpdated = searchResponse.getPage().get(0).getLastUpdated();
+                if (lastUpdated != null) {
+                    return Instant.ofEpochMilli(lastUpdated);
+                }
+            }
+        }
+        return null;
+    }
+
     @Override
     public boolean exists(SearchBackend backend, Artifact artifact) throws IOException {
         Query query = toRrQuery(artifact);

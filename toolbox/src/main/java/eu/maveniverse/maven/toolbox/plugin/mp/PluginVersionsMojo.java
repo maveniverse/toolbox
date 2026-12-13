@@ -45,6 +45,12 @@ public class PluginVersionsMojo extends MPPluginMojoSupport {
     private String artifactVersionSelectorSpec;
 
     /**
+     * Cooldown as ISO-8601 duration (like 'P7D'): newer versions published less than this ago are ignored. Not set by default.
+     */
+    @Parameter(property = "cooldown")
+    private String cooldown;
+
+    /**
      * Apply results to POM.
      */
     @Parameter(property = "apply")
@@ -76,12 +82,14 @@ public class PluginVersionsMojo extends MPPluginMojoSupport {
                 "managed plugins",
                 () -> distinctArtifacts(managedPluginsPerScope).stream().filter(artifactMatcher),
                 artifactVersionMatcher,
-                artifactVersionSelector);
+                artifactVersionSelector,
+                parseDuration(cooldown));
         Result<Map<Artifact, List<Version>>> plugins = toolboxCommando.versions(
                 "plugins",
                 () -> distinctArtifacts(pluginsPerScope).stream().filter(artifactMatcher),
                 artifactVersionMatcher,
-                artifactVersionSelector);
+                artifactVersionSelector,
+                parseDuration(cooldown));
 
         if (apply) {
             Map<String, List<Artifact>> managedPluginsUpdates = calculatePluginUpdatesPerScope(

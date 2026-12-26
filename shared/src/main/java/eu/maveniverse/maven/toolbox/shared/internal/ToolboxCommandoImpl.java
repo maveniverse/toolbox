@@ -83,6 +83,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Properties;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
@@ -158,6 +159,7 @@ public class ToolboxCommandoImpl implements ToolboxCommando {
     protected final ToolboxGraph toolboxGraph; // nullable
 
     protected final Map<String, RemoteRepository> knownSearchRemoteRepositories;
+    private final Map<String, Instant> publishDates = new ConcurrentHashMap<>();
 
     public ToolboxCommandoImpl(Output output, Context context) {
         this.output = requireNonNull(output, "output");
@@ -1895,14 +1897,21 @@ public class ToolboxCommandoImpl implements ToolboxCommando {
         output.marker(Output.Verbosity.NORMAL)
                 .emphasize("Checking newest versions of {} ({})")
                 .say(context, artifacts.size());
-        ArrayList<SearchBackend> searchBackends = new ArrayList<>();
-        if (cooldown != null) {
-            for (RemoteRepository remoteRepository : this.context.remoteRepositories()) {
-                searchBackends.add(toolboxSearchApi.getRemoteRepositoryBackend(
-                        this.context.repositorySystemSession(), remoteRepository, null));
-            }
+        if (cooldown != null && this.context.repositorySystemSession().isOffline()) {
+            throw new IllegalStateException("Cooldown cannot be evaluated offline: publish dates need remote access");
         }
+        ArrayList<SearchBackend> searchBackends = new ArrayList<>();
         try {
+            if (cooldown != null) {
+                for (RemoteRepository remoteRepository : this.context.remoteRepositories()) {
+                    if (!ToolboxSearchApiImpl.isHttp(remoteRepository)) {
+                        output.chatter("Publish dates are not available from {}", remoteRepository);
+                        continue;
+                    }
+                    searchBackends.add(toolboxSearchApi.getRemoteRepositoryBackend(
+                            this.context.repositorySystemSession(), remoteRepository, null));
+                }
+            }
             versions(artifacts, versionPredicate, versionSelector, cooldown, searchBackends, result);
         } finally {
             for (SearchBackend searchBackend : searchBackends) {
@@ -1925,11 +1934,16 @@ public class ToolboxCommandoImpl implements ToolboxCommando {
             List<Version> all = new ArrayList<>(toolboxResolver.findAllVersions(artifact, versionPredicate));
             List<Version> newer = new ArrayList<>(toolboxResolver.findNewerVersions(artifact, versionPredicate));
             if (cutoff != null) {
-                // only newer versions are checked: older ones cannot be update targets
+                // older versions are not checked: they cannot be update targets; a range may leave out newest ones
+                List<Version> candidates =
+                        newer.isEmpty() && !artifact.getVersion().contains(",")
+                                ? List.of()
+                                : all.stream()
+                                        .filter(v -> newer.isEmpty() || v.compareTo(newer.get(0)) >= 0)
+                                        .toList();
                 List<Version> young = new ArrayList<>();
-                for (Version version : newer) {
-                    Instant published =
-                            toolboxSearchApi.publishDate(searchBackends, artifact.setVersion(version.toString()));
+                for (Version version : candidates) {
+                    Instant published = publishDate(searchBackends, artifact.setVersion(version.toString()));
                     if (published != null && published.isAfter(cutoff)) {
                         young.add(version);
                     }
@@ -1963,6 +1977,18 @@ public class ToolboxCommandoImpl implements ToolboxCommando {
                     .outstanding("* {} is up to date")
                     .say(ArtifactIdUtils.toId(artifact));
         }
+    }
+
+    private Instant publishDate(List<SearchBackend> searchBackends, Artifact artifact) throws IOException {
+        String key = ArtifactIdUtils.toId(artifact);
+        Instant published = publishDates.get(key);
+        if (published == null) {
+            published = toolboxSearchApi.publishDate(searchBackends, artifact);
+            if (published != null) {
+                publishDates.put(key, published);
+            }
+        }
+        return published;
     }
 
     // non-artifacts

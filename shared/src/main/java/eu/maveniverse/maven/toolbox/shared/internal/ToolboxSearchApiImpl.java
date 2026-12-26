@@ -55,6 +55,11 @@ public class ToolboxSearchApiImpl implements ToolboxSearchApi {
         this.context = requireNonNull(context, "context");
     }
 
+    static boolean isHttp(RemoteRepository remoteRepository) {
+        String url = remoteRepository.getUrl().toLowerCase(Locale.ENGLISH);
+        return url.startsWith("https://") || url.startsWith("http://");
+    }
+
     protected Transport createTransport(RemoteRepository remoteRepository) {
         return new ApacheHttpClientTransport(
                 RequestConfig.DEFAULT,
@@ -83,8 +88,7 @@ public class ToolboxSearchApiImpl implements ToolboxSearchApi {
     @Override
     public SearchBackend getRemoteRepositoryBackend(
             RepositorySystemSession session, RemoteRepository remoteRepository, String repositoryVendor) {
-        if (!remoteRepository.getUrl().toLowerCase(Locale.ENGLISH).startsWith("https://")
-                && !remoteRepository.getUrl().toLowerCase(Locale.ENGLISH).startsWith("http://")) {
+        if (!isHttp(remoteRepository)) {
             throw new IllegalArgumentException("Search RR operates on HTTP repositories only");
         }
         output.chatter(
@@ -257,6 +261,22 @@ public class ToolboxSearchApiImpl implements ToolboxSearchApi {
                     .setProperties(properties));
         }
         return result;
+    }
+
+    /**
+     * Returns the publish date of the artifact using first backend that knows it, or {@code null} if none knows it.
+     */
+    public Instant publishDate(Collection<SearchBackend> backends, Artifact artifact) throws IOException {
+        for (SearchBackend backend : backends) {
+            SearchResponse searchResponse = backend.search(new SearchRequest(toRrQuery(artifact)));
+            if (searchResponse.getCurrentHits() > 0) {
+                Long lastUpdated = searchResponse.getPage().get(0).getLastUpdated();
+                if (lastUpdated != null) {
+                    return Instant.ofEpochMilli(lastUpdated);
+                }
+            }
+        }
+        return null;
     }
 
     @Override

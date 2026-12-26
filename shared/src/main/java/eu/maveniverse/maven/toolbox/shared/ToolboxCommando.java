@@ -19,6 +19,7 @@ import java.io.Closeable;
 import java.io.IOException;
 import java.net.URI;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
@@ -575,11 +576,27 @@ public interface ToolboxCommando extends Closeable {
     /**
      * Finds newer versions for artifacts from source.
      */
-    Result<Map<Artifact, List<Version>>> versions(
+    default Result<Map<Artifact, List<Version>>> versions(
             String context,
             Source<Artifact> artifacts,
             Predicate<Version> versionPredicate,
             BiFunction<Artifact, List<Version>, String> versionSelector)
+            throws Exception {
+        return versions(context, artifacts, versionPredicate, versionSelector, null);
+    }
+
+    /**
+     * Finds newer versions for artifacts from source. If {@code cooldown} is non-{@code null}, newer versions
+     * published less than {@code cooldown} ago are ignored. Publish date is discovered using Search API RR backend;
+     * versions with unknown publish date (for example from non-HTTP repositories) are not ignored. Cooldown cannot be
+     * evaluated offline, in that case {@link IllegalStateException} is thrown.
+     */
+    Result<Map<Artifact, List<Version>>> versions(
+            String context,
+            Source<Artifact> artifacts,
+            Predicate<Version> versionPredicate,
+            BiFunction<Artifact, List<Version>, String> versionSelector,
+            Duration cooldown)
             throws Exception;
 
     // non-artifacts

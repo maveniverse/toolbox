@@ -45,6 +45,12 @@ public class DependencyVersionsMojo extends MPMojoSupport {
     private String artifactVersionSelectorSpec;
 
     /**
+     * Cooldown as ISO-8601 duration (like 'P7D'): newer versions published less than this ago are ignored. Not set by default.
+     */
+    @Parameter(property = "cooldown")
+    private String cooldown;
+
+    /**
      * Perform check for effective POM (including all DM entries imported from BOMs as well).
      */
     @Parameter(property = "effective", defaultValue = "false")
@@ -70,13 +76,15 @@ public class DependencyVersionsMojo extends MPMojoSupport {
                 () -> projectManagedDependenciesAsResolutionRoots(effective, dependencyMatcher).stream()
                         .map(ResolutionRoot::getArtifact),
                 artifactVersionMatcher,
-                artifactVersionSelector);
+                artifactVersionSelector,
+                parseDuration(cooldown));
         Result<Map<Artifact, List<Version>>> dependencies = toolboxCommando.versions(
                 "dependencies",
                 () -> projectDependenciesAsResolutionRoots(dependencyMatcher).stream()
                         .map(ResolutionRoot::getArtifact),
                 artifactVersionMatcher,
-                artifactVersionSelector);
+                artifactVersionSelector,
+                parseDuration(cooldown));
 
         if (apply) {
             List<Artifact> managedDependenciesUpdates = toolboxCommando.calculateUpdates(

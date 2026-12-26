@@ -44,6 +44,12 @@ public class ParentVersionsMojo extends MPPluginMojoSupport {
     private String artifactVersionSelectorSpec;
 
     /**
+     * Cooldown as ISO-8601 duration (like 'P7D'): newer versions published less than this ago are ignored. Not set by default.
+     */
+    @Parameter(property = "cooldown")
+    private String cooldown;
+
+    /**
      * Apply results to POM.
      */
     @Parameter(property = "apply")
@@ -70,7 +76,11 @@ public class ParentVersionsMojo extends MPPluginMojoSupport {
                 mavenProject.getModel().getParent().getVersion());
 
         Result<Map<Artifact, List<Version>>> parents = toolboxCommando.versions(
-                "parent", () -> Stream.of(parentArtifact), artifactVersionMatcher, artifactVersionSelector);
+                "parent",
+                () -> Stream.of(parentArtifact),
+                artifactVersionMatcher,
+                artifactVersionSelector,
+                parseDuration(cooldown));
 
         if (apply) {
             List<Artifact> parentsUpdates =

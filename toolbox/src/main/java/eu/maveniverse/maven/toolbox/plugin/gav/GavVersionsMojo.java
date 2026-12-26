@@ -54,6 +54,16 @@ public class GavVersionsMojo extends GavMojoSupport {
     @Parameter(property = "artifactVersionSelectorSpec", defaultValue = "contextualSnapshotsAndPreviews()")
     private String artifactVersionSelectorSpec;
 
+    /**
+     * Cooldown as ISO-8601 duration (like 'P7D'): newer versions published less than this ago are ignored. Not set by default.
+     */
+    @CommandLine.Option(
+            names = {"--cooldown"},
+            description =
+                    "Cooldown as ISO-8601 duration (like 'P7D'): newer versions published less than this ago are ignored. Not set by default.")
+    @Parameter(property = "cooldown")
+    private String cooldown;
+
     @Override
     protected Result<Map<Artifact, List<Version>>> doExecute() throws Exception {
         ToolboxCommando toolboxCommando = getToolboxCommando();
@@ -61,6 +71,7 @@ public class GavVersionsMojo extends GavMojoSupport {
                 "GAV",
                 () -> slurp(gav).stream().map(DefaultArtifact::new),
                 toolboxCommando.parseArtifactVersionMatcherSpec(artifactVersionMatcherSpec),
-                toolboxCommando.parseArtifactVersionSelectorSpec(artifactVersionSelectorSpec));
+                toolboxCommando.parseArtifactVersionSelectorSpec(artifactVersionSelectorSpec),
+                parseDuration(cooldown));
     }
 }

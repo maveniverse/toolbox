@@ -21,11 +21,15 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.function.Consumer;
 import org.apache.maven.plugins.annotations.Mojo;
 import org.apache.maven.plugins.annotations.Parameter;
 import org.apache.maven.project.MavenProject;
 import org.eclipse.aether.artifact.Artifact;
+import org.eclipse.aether.util.artifact.ArtifactIdUtils;
 import org.eclipse.aether.version.Version;
 import picocli.CommandLine;
 
@@ -64,6 +68,16 @@ public class LockPluginVersionsMojo extends MPPluginMojoSupport {
     private String artifactVersionSelectorSpec;
 
     /**
+     * Cooldown as ISO-8601 duration (like 'P7D'): newer versions published less than this ago are ignored. Not set by default.
+     */
+    @CommandLine.Option(
+            names = {"--cooldown"},
+            description =
+                    "Cooldown as ISO-8601 duration (like 'P7D'): newer versions published less than this ago are ignored. Not set by default.")
+    @Parameter(property = "cooldown")
+    private String cooldown;
+
+    /**
      * Apply results to POM.
      */
     @Parameter(property = "apply")
@@ -86,7 +100,8 @@ public class LockPluginVersionsMojo extends MPPluginMojoSupport {
                             .map(ResolutionRoot::getArtifact)
                             .filter(artifactMatcher),
                     artifactVersionMatcher,
-                    artifactVersionSelector);
+                    artifactVersionSelector,
+                    parseDuration(cooldown));
             if (managedPlugins.isSuccess()) {
                 allPlugins.putAll(managedPlugins.getData().orElseThrow());
             } else {
@@ -98,7 +113,8 @@ public class LockPluginVersionsMojo extends MPPluginMojoSupport {
                             .map(ResolutionRoot::getArtifact)
                             .filter(artifactMatcher),
                     artifactVersionMatcher,
-                    artifactVersionSelector);
+                    artifactVersionSelector,
+                    parseDuration(cooldown));
             if (plugins.isSuccess()) {
                 allPlugins.putAll(plugins.getData().orElseThrow());
             } else {
@@ -107,7 +123,13 @@ public class LockPluginVersionsMojo extends MPPluginMojoSupport {
         }
 
         if (apply) {
-            List<Artifact> pluginsUpdates = toolboxCommando.calculateLatest(allPlugins, artifactVersionSelector);
+            List<Artifact> latest = toolboxCommando.calculateLatest(allPlugins, artifactVersionSelector);
+            Map<String, Set<String>> conflicts = conflictingVersions(latest);
+            conflicts.forEach((plugin, versions) ->
+                    getOutput().warn("Not locking {}: projects need different versions {}", plugin, versions));
+            List<Artifact> pluginsUpdates = latest.stream()
+                    .filter(a -> !conflicts.containsKey(ArtifactIdUtils.toVersionlessId(a)))
+                    .toList();
             if (!pluginsUpdates.isEmpty()) {
                 try (ToolboxCommando.EditSession editSession =
                         toolboxCommando.createEditSession(mavenProject.getFile().toPath())) {
@@ -126,6 +148,17 @@ public class LockPluginVersionsMojo extends MPPluginMojoSupport {
             }
         }
         return Result.success(true);
+    }
+
+    /**
+     * Plugins for which there is no single version to lock, as root would override version of some project.
+     */
+    static Map<String, Set<String>> conflictingVersions(List<Artifact> plugins) {
+        Map<String, Set<String>> versions = new TreeMap<>();
+        plugins.forEach(a -> versions.computeIfAbsent(ArtifactIdUtils.toVersionlessId(a), k -> new TreeSet<>())
+                .add(a.getVersion()));
+        versions.values().removeIf(v -> v.size() == 1);
+        return versions;
     }
 
     private List<Consumer<PomEditor>> toConsumers(List<Artifact> pluginsUpdates) {

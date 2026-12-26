@@ -20,6 +20,7 @@ import eu.maveniverse.maven.toolbox.shared.ToolboxCommandoVersion;
 import eu.maveniverse.maven.toolbox.shared.output.Output;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -434,6 +435,13 @@ public abstract class MojoSupport extends AbstractMojo
                 contextMapRef.set(null);
             }
         }
+    }
+
+    /**
+     * Parses ISO-8601 duration string (like {@code P7D}), returns {@code null} if input is {@code null} or blank.
+     */
+    protected static Duration parseDuration(String value) {
+        return value == null || value.isBlank() ? null : Duration.parse(value);
     }
 
     protected abstract Result<?> doExecute() throws Exception;

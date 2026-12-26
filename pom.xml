@@ -83,7 +83,7 @@
     <version.picocli>4.7.7</version.picocli>
     <version.jline>4.7.0</version.jline>
     <version.domtrip>1.8.0</version.domtrip>
-    <version.groovy>6.0.0</version.groovy>
+    <version.groovy>6.0.1</version.groovy>
   </properties>
 
   <dependencyManagement>

@@ -16,6 +16,10 @@ import eu.maveniverse.maven.mima.context.Runtimes;
 import eu.maveniverse.maven.toolbox.shared.output.NopOutput;
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.List;
+import org.eclipse.aether.artifact.DefaultArtifact;
+import org.eclipse.aether.graph.Dependency;
+import org.eclipse.aether.repository.RemoteRepository;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 
@@ -40,6 +44,31 @@ public class ToolboxCommandoImplTest {
         assertEquals("text:\"foo bar\"", ToolboxCommandoImpl.normalizeSearchExpression("text:\"foo bar\""));
         assertEquals("\"org.example:demo\"", ToolboxCommandoImpl.normalizeSearchExpression("\"org.example:demo\""));
         assertEquals("tags:sbtplugin", ToolboxCommandoImpl.normalizeSearchExpression("tags:sbtplugin"));
+    }
+
+    @Test
+    void seenRepositoriesKeepsMirrorMembersOfLaterInstances() {
+        RemoteRepository central =
+                new RemoteRepository.Builder("central", "default", "https://central.example/").build();
+        RemoteRepository vendor = new RemoteRepository.Builder("vendor", "default", "https://vendor.example/").build();
+        RemoteRepository corp = new RemoteRepository.Builder("corp", "default", "https://corp.example/")
+                .setMirroredRepositories(List.of(central))
+                .build();
+        RemoteRepository corpMerged = new RemoteRepository.Builder(corp)
+                .setMirroredRepositories(List.of(central, vendor))
+                .build();
+        Dependency root = new Dependency(new DefaultArtifact("g:root:1"), "");
+        Dependency dependency = new Dependency(new DefaultArtifact("g:dep:1"), "");
+
+        ToolboxCommandoImpl.SeenRepositories seen =
+                new ToolboxCommandoImpl.SeenRepositories((repository, context) -> repository.getId());
+        seen.add(corp, root);
+        seen.add(corpMerged, dependency);
+
+        assertEquals(List.of(corp), List.copyOf(seen.originals.values()));
+        assertEquals(List.of(central, vendor), List.copyOf(seen.mirrored.values()));
+        assertEquals(root, seen.mirroredIntroducedBy.get("central"));
+        assertEquals(dependency, seen.mirroredIntroducedBy.get("vendor"));
     }
 
     @Disabled("This test does not test anything")

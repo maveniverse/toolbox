@@ -791,22 +791,15 @@ public class ToolboxCommandoImpl implements ToolboxCommando {
             CollectResult collectResult = toolboxResolver.collect(
                     resolutionScope, root.getArtifact(), root.getDependencies(), root.getManagedDependencies(), false);
             // keyed by repository key, as intent/auth/proxy differ between session repos and aggregated node repos
-            LinkedHashMap<String, Dependency> repositories = new LinkedHashMap<>();
-            LinkedHashMap<String, RemoteRepository> originals = new LinkedHashMap<>();
+            SeenRepositories repositories = new SeenRepositories(repositoryKeyFunction);
             Dependency sentinel = new Dependency(new DefaultArtifact("sentinel:sentinel:sentinel"), "");
-            remoteRepositories().forEach(r -> {
-                repositories.putIfAbsent(repositoryKeyFunction.apply(r, null), sentinel);
-                originals.putIfAbsent(repositoryKeyFunction.apply(r, null), r);
-            });
+            remoteRepositories().forEach(r -> repositories.add(r, sentinel));
             ArrayDeque<Dependency> path = new ArrayDeque<>();
             collectResult.getRoot().accept(new TreeDependencyVisitor(new DependencyVisitor() {
                 @Override
                 public boolean visitEnter(DependencyNode node) {
                     Dependency parent = path.peek() == null ? sentinel : path.peek();
-                    node.getRepositories().forEach(r -> {
-                        repositories.putIfAbsent(repositoryKeyFunction.apply(r, null), parent);
-                        originals.putIfAbsent(repositoryKeyFunction.apply(r, null), r);
-                    });
+                    node.getRepositories().forEach(r -> repositories.add(r, parent));
                     path.push(node.getDependency() != null ? node.getDependency() : sentinel);
                     return true;
                 }
@@ -817,35 +810,58 @@ public class ToolboxCommandoImpl implements ToolboxCommando {
                     return true;
                 }
             }));
-            if (repositories.isEmpty()) {
+            if (repositories.originals.isEmpty()) {
                 output.tell("No remote repository is used by {} {}.", contextName, resolutionRoot.getArtifact());
                 result.put(contextName, List.of());
                 continue;
             }
 
             output.tell("Remote repositories used by {} {}.", contextName, resolutionRoot.getArtifact());
-            Map<Boolean, List<RemoteRepository>> repoGroupByMirrors = originals.values().stream()
-                    .collect(Collectors.groupingBy(
-                            repo -> repo.getMirroredRepositories().isEmpty()));
-            repoGroupByMirrors.getOrDefault(Boolean.TRUE, List.of()).forEach(r -> {
-                output.tell(" * {}", r);
-                Dependency firstIntroduced = repositories.get(repositoryKeyFunction.apply(r, null));
-                output.tell("   First introduced on {}", firstIntroduced == sentinel ? "root" : firstIntroduced);
+            repositories.originals.forEach((key, r) -> {
+                if (r.getMirroredRepositories().isEmpty()) {
+                    output.tell(" * {}", r);
+                    Dependency firstIntroduced = repositories.introducedBy.get(key);
+                    output.tell("   First introduced on {}", firstIntroduced == sentinel ? "root" : firstIntroduced);
+                }
             });
-
-            Map<RemoteRepository, RemoteRepository> mirrorMap = new HashMap<>();
-            repoGroupByMirrors
-                    .getOrDefault(Boolean.FALSE, List.of())
-                    .forEach(repo -> repo.getMirroredRepositories().forEach(mrepo -> mirrorMap.put(mrepo, repo)));
-            mirrorMap.forEach((r, mirror) -> {
+            repositories.mirrored.forEach((key, r) -> {
                 output.tell(" * {}", r);
-                Dependency firstIntroduced = repositories.get(repositoryKeyFunction.apply(mirror, null));
+                Dependency firstIntroduced = repositories.mirroredIntroducedBy.get(key);
                 output.tell("   First introduced on {}", firstIntroduced == sentinel ? "root" : firstIntroduced);
-                output.tell("   Mirrored by {}", mirror);
+                output.tell("   Mirrored by {}", repositories.mirrors.get(key));
             });
-            result.put(contextName, List.copyOf(originals.values()));
+            result.put(contextName, List.copyOf(repositories.originals.values()));
         }
         return Result.success(result);
+    }
+
+    /**
+     * Repositories deduplicated by repository key, first seen instance wins. Mirrored repositories are tracked from every
+     * instance, as resolver keeps the key but merges in new mirrored repositories while collecting.
+     */
+    static final class SeenRepositories {
+        private final RepositoryKeyFunction keyFunction;
+        final LinkedHashMap<String, RemoteRepository> originals = new LinkedHashMap<>();
+        final HashMap<String, Dependency> introducedBy = new HashMap<>();
+        final LinkedHashMap<String, RemoteRepository> mirrored = new LinkedHashMap<>();
+        final HashMap<String, Dependency> mirroredIntroducedBy = new HashMap<>();
+        final HashMap<String, RemoteRepository> mirrors = new HashMap<>();
+
+        SeenRepositories(RepositoryKeyFunction keyFunction) {
+            this.keyFunction = keyFunction;
+        }
+
+        void add(RemoteRepository repository, Dependency introducer) {
+            String key = keyFunction.apply(repository, null);
+            originals.putIfAbsent(key, repository);
+            introducedBy.putIfAbsent(key, introducer);
+            for (RemoteRepository member : repository.getMirroredRepositories()) {
+                String memberKey = keyFunction.apply(member, null);
+                mirrored.putIfAbsent(memberKey, member);
+                mirroredIntroducedBy.putIfAbsent(memberKey, introducer);
+                mirrors.putIfAbsent(memberKey, repository);
+            }
+        }
     }
 
     @Override

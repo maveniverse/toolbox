@@ -9,7 +9,7 @@ The Toolbox project started with manifold aims:
 * replace `MIMA CLI`, provide drop-in replacement, but also continue improving it.
 * provide alternative for `maven-dependency-plugin`, offering similar (sub)set of Mojos
 * showcase MIMA, demonstrate how it helps to write reusable Resolver code that runs embedded in Maven (as Mojos or Extensions), but also outside of Maven as CLI
-* to experiment: was birthplace of Resolver 2.x `ScopeManager` (that is now part of Resolver 2.x, while Resolver 1.x circumvention is present in Toolbox that supports Maven 3.6+), fixing MNG-8041
+* to experiment: was birthplace of Resolver 2.x `ScopeManager` (that is now part of Resolver 2.x, while Toolbox up to 0.16.2 carried circumvention for Resolver 1.x and Maven 3.6+), fixing MNG-8041
 
 ## Usage
 
@@ -56,6 +56,18 @@ To use mvnsh extension, add this to your `extensions.xml`:
 </extensions>
 ```
 
+### Version cooldown
+
+The goals that look for newer versions accept an optional `cooldown` (ISO-8601 duration), to ignore versions that were
+published too recently:
+
+```
+$ mvn eu.maveniverse.maven.plugins:toolbox:versions -Dcooldown=P7D
+$ jbang toolbox@maveniverse versions --cooldown P7D com.fasterxml.jackson.core:jackson-databind:2.18.0
+```
+
+Versions with unknown publish date are not ignored. Cooldown needs remote access, so it fails when used offline.
+
 ## MCP Usage
 
 This setup example below require [JBang](https://www.jbang.dev/) on path.
@@ -77,7 +89,7 @@ Note: **$CURRENT_VERSION** should be latest release.
 
 Runtime requirement:
 * Java 17+ (CLI and Maven Plugin)
-* Maven 3.6.3+ (Maven Plugin)
+* Maven 3.10.0+ (Maven Plugin); the last version supporting older Maven is 0.16.2
 
 Build requirements:
 * Java 21

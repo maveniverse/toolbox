@@ -48,6 +48,7 @@ import eu.maveniverse.maven.toolbox.plugin.hello.AddManagedPlugin;
 import eu.maveniverse.maven.toolbox.plugin.hello.NewProject;
 import eu.maveniverse.maven.toolbox.plugin.hello.NewSubProject;
 import eu.maveniverse.maven.toolbox.plugin.hello.RemoveCoreExtension;
+import eu.maveniverse.maven.toolbox.plugin.hello.SetProperty;
 import eu.maveniverse.maven.toolbox.shared.Result;
 import picocli.CommandLine;
 
@@ -97,7 +98,8 @@ import picocli.CommandLine;
             AddManagedPlugin.class,
             NewProject.class,
             NewSubProject.class,
-            RemoveCoreExtension.class
+            RemoveCoreExtension.class,
+            SetProperty.class
         },
         versionProvider = CLI.class,
         description = "Toolbox CLI",

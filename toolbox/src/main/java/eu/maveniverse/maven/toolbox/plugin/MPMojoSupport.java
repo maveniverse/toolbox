@@ -114,17 +114,16 @@ public abstract class MPMojoSupport extends MojoSupport {
         return builder.build();
     }
 
-    private String mavenDependencyToGavString(org.apache.maven.model.Dependency dependency) {
+    protected String mavenDependencyToGavString(org.apache.maven.model.Dependency dependency) {
         return dependency.getClassifier() == null || dependency.getClassifier().isBlank()
                 ? dependency.getGroupId() + ":" + dependency.getArtifactId() + ":"
                         + artifactHandlerManager
                                 .getArtifactHandler(dependency.getType())
                                 .getExtension() + ":" + dependency.getVersion()
                 : dependency.getGroupId() + ":" + dependency.getArtifactId() + ":"
-                        + dependency.getClassifier() + ":"
                         + artifactHandlerManager
                                 .getArtifactHandler(dependency.getType())
-                                .getExtension() + ":" + dependency.getVersion();
+                                .getExtension() + ":" + dependency.getClassifier() + ":" + dependency.getVersion();
     }
 
     protected List<ResolutionRoot> projectManagedDependenciesAsResolutionRoots(

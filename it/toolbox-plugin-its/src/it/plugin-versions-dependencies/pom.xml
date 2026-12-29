@@ -1,0 +1,111 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+
+    Copyright (c) 2023-2026 Maveniverse Org.
+    All rights reserved. This program and the accompanying materials
+    are made available under the terms of the Eclipse Public License v2.0
+    which accompanies this distribution, and is available at
+    https://www.eclipse.org/legal/epl-v20.html
+
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+    <modelVersion>4.0.0</modelVersion>
+    <groupId>org.maveniverse.maven.toolbox.it</groupId>
+    <artifactId>plugin-versions-dependencies</artifactId>
+    <version>1.0.0</version>
+    <properties>
+        <first.version>1.0</first.version>
+    </properties>
+
+    <build>
+        <pluginManagement>
+            <plugins>
+                <!-- managed plugin; version set directly, and as property -->
+                <plugin>
+                    <artifactId>maven-clean-plugin</artifactId>
+                    <version>99.0</version>
+                    <dependencies>
+                        <dependency>
+                            <groupId>org.maveniverse.maven.toolbox.it.versions</groupId>
+                            <artifactId>second</artifactId>
+                            <version>1.0</version>
+                        </dependency>
+                        <dependency>
+                            <groupId>org.maveniverse.maven.toolbox.it.versions</groupId>
+                            <artifactId>first</artifactId>
+                            <version>${first.version}</version>
+                        </dependency>
+                        <!-- property not defined in this POM; must be left alone -->
+                        <dependency>
+                            <groupId>org.maveniverse.maven.toolbox.it.versions</groupId>
+                            <artifactId>fourth</artifactId>
+                            <version>${project.version}</version>
+                        </dependency>
+                    </dependencies>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+        <plugins>
+            <!-- plugin; version set directly, and with classifier -->
+            <plugin>
+                <artifactId>maven-clean-plugin</artifactId>
+                <version>99.0</version>
+                <dependencies>
+                    <dependency>
+                        <groupId>org.maveniverse.maven.toolbox.it.versions</groupId>
+                        <artifactId>third</artifactId>
+                        <version>1.0</version>
+                    </dependency>
+                    <dependency>
+                        <groupId>org.maveniverse.maven.toolbox.it.versions</groupId>
+                        <artifactId>fourth</artifactId>
+                        <version>1.0</version>
+                        <classifier>some</classifier>
+                    </dependency>
+                </dependencies>
+            </plugin>
+        </plugins>
+    </build>
+    <profiles>
+        <profile>
+            <id>extra</id>
+            <properties>
+                <first.version>2.0</first.version>
+            </properties>
+            <build>
+                <plugins>
+                    <!-- profile; property declared in profile, and version set directly -->
+                    <plugin>
+                        <artifactId>maven-clean-plugin</artifactId>
+                        <version>99.0</version>
+                        <dependencies>
+                            <dependency>
+                                <groupId>org.maveniverse.maven.toolbox.it.versions</groupId>
+                                <artifactId>first</artifactId>
+                                <version>${first.version}</version>
+                            </dependency>
+                            <dependency>
+                                <groupId>org.maveniverse.maven.toolbox.it.versions</groupId>
+                                <artifactId>third</artifactId>
+                                <version>1.0</version>
+                            </dependency>
+                        </dependencies>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
+    <repositories>
+        <repository>
+            <id>my-repo</id>
+            <url>file:${basedir}/my-repo</url>
+            <releases>
+                <checksumPolicy>warn</checksumPolicy>
+                <enabled>true</enabled>
+            </releases>
+            <snapshots>
+                <enabled>false</enabled>
+            </snapshots>
+        </repository>
+    </repositories>
+</project>

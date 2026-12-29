@@ -114,7 +114,7 @@ public abstract class MPMojoSupport extends MojoSupport {
         return builder.build();
     }
 
-    private String mavenDependencyToGavString(org.apache.maven.model.Dependency dependency) {
+    protected String mavenDependencyToGavString(org.apache.maven.model.Dependency dependency) {
         return dependency.getClassifier() == null || dependency.getClassifier().isBlank()
                 ? dependency.getGroupId() + ":" + dependency.getArtifactId() + ":"
                         + artifactHandlerManager

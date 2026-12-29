@@ -9,6 +9,8 @@ package eu.maveniverse.maven.toolbox.plugin;
 
 import static java.util.Objects.requireNonNull;
 
+import eu.maveniverse.domtrip.maven.Coordinates;
+import eu.maveniverse.domtrip.maven.PomEditor;
 import eu.maveniverse.maven.toolbox.shared.ArtifactVersionSelector;
 import eu.maveniverse.maven.toolbox.shared.ResolutionRoot;
 import eu.maveniverse.maven.toolbox.shared.ToolboxCommando;
@@ -19,12 +21,15 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Properties;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import org.apache.maven.model.Build;
 import org.apache.maven.model.BuildBase;
+import org.apache.maven.model.Dependency;
 import org.apache.maven.model.Extension;
 import org.apache.maven.model.InputLocation;
 import org.apache.maven.model.InputLocationTracker;
@@ -35,6 +40,7 @@ import org.apache.maven.model.Profile;
 import org.apache.maven.plugins.annotations.Parameter;
 import org.apache.maven.project.MavenProject;
 import org.eclipse.aether.artifact.Artifact;
+import org.eclipse.aether.artifact.DefaultArtifact;
 import org.eclipse.aether.resolution.ArtifactDescriptorException;
 import org.eclipse.aether.resolution.VersionRangeResolutionException;
 import org.eclipse.aether.version.InvalidVersionSpecificationException;
@@ -546,5 +552,141 @@ public abstract class MPPluginMojoSupport extends MPMojoSupport {
             toolboxCommando.editPom(
                     editSession, subject, ToolboxCommando.Op.UPDATE, entry.getValue()::stream, entry.getKey());
         }
+    }
+
+    /**
+     * A dependency declared on a (managed) plugin in the POM of current project.
+     *
+     * @param profileId  the profile declaring the plugin, or {@code null} for main build
+     * @param managed    whether the plugin is declared in {@code pluginManagement}
+     * @param plugin     the plugin, as in raw model
+     * @param dependency the dependency, as in raw model
+     * @param artifact   the dependency artifact, interpolated
+     */
+    protected record PluginDependency(
+            String profileId, boolean managed, Plugin plugin, Dependency dependency, Artifact artifact) {}
+
+    /**
+     * Collects dependencies of plugins and managed plugins declared in the POM of current project. Works off the raw
+     * model, as in effective model the dependencies of managed, inherited and profile plugins are merged.
+     *
+     * @param profiles whether to collect from profile builds as well
+     */
+    protected List<PluginDependency> projectPluginDependencies(boolean profiles) {
+        Model model = mavenProject.getOriginalModel();
+        List<PluginDependency> result = new ArrayList<>();
+        collectPluginDependencies(result, null, model.getBuild(), model.getProperties());
+        if (profiles) {
+            for (Profile profile : model.getProfiles()) {
+                Properties properties = new Properties();
+                properties.putAll(model.getProperties());
+                properties.putAll(profile.getProperties());
+                collectPluginDependencies(result, profile.getId(), profile.getBuild(), properties);
+            }
+        }
+        return result;
+    }
+
+    private void collectPluginDependencies(
+            List<PluginDependency> result, String profileId, BuildBase build, Properties properties) {
+        Function<String, String> interpolator = projectInterpolator();
+        for (boolean managed : new boolean[] {true, false}) {
+            List<Plugin> plugins = (managed ? buildManagedPluginsExtractor() : buildPluginsExtractor()).apply(build);
+            if (plugins == null) {
+                continue;
+            }
+            for (Plugin plugin : plugins) {
+                for (Dependency dependency : plugin.getDependencies()) {
+                    if (dependency.getVersion() == null) {
+                        continue; // nothing to check or update
+                    }
+                    Dependency declared = dependency.clone();
+                    // prefer the value declared in the same scope, as that is what gets updated
+                    String property = propertyName(dependency.getVersion());
+                    if (property != null) {
+                        declared.setVersion(properties.getProperty(property, dependency.getVersion()));
+                    }
+                    String gav = interpolator.apply(mavenDependencyToGavString(declared));
+                    if (gav.contains("${")) {
+                        getOutput()
+                                .warn(
+                                        "Skipping dependency {} of plugin {}: cannot be interpolated",
+                                        gav,
+                                        plugin.getKey());
+                        continue;
+                    }
+                    Artifact artifact = new DefaultArtifact(gav);
+                    if (!isReactorProject(artifact)) {
+                        result.add(new PluginDependency(profileId, managed, plugin, dependency, artifact));
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Calculates POM edits that update plugin dependencies, each in the place it was declared.
+     */
+    protected List<Consumer<PomEditor>> pluginDependencyUpdates(
+            ToolboxCommando toolboxCommando,
+            Map<Artifact, List<Version>> allVersions,
+            List<PluginDependency> pluginDependencies,
+            ArtifactVersionSelector artifactVersionSelector) {
+        List<Consumer<PomEditor>> result = new ArrayList<>();
+        for (PluginDependency pluginDependency : pluginDependencies) {
+            List<Version> versions = allVersions.get(pluginDependency.artifact());
+            if (versions != null) {
+                toolboxCommando
+                        .calculateUpdates(Map.of(pluginDependency.artifact(), versions), artifactVersionSelector)
+                        .forEach(a -> result.add(e -> updatePluginDependency(e, pluginDependency, a.getVersion())));
+            }
+        }
+        return result;
+    }
+
+    private static void updatePluginDependency(PomEditor editor, PluginDependency target, String version) {
+        // DomTrip would replace the property reference with literal version
+        String property = propertyName(target.dependency().getVersion());
+        if (property != null) {
+            if (target.profileId() != null) {
+                var profileProperty = editor.profiles()
+                        .findProfile(target.profileId())
+                        .childElement("properties")
+                        .flatMap(p -> p.childElement(property));
+                if (profileProperty.isPresent()) {
+                    profileProperty.orElseThrow().textContent(version);
+                    return;
+                }
+            }
+            editor.properties().updateProperty(false, property, version);
+            return;
+        }
+        PomEditor.Plugins plugins =
+                target.profileId() == null ? editor.plugins() : editor.plugins().forProfile(target.profileId());
+        Coordinates plugin =
+                Coordinates.of(target.plugin().getGroupId(), target.plugin().getArtifactId(), null);
+        PomEditor.Plugins.PluginDependencies dependencies = target.managed()
+                ? plugins.managedPluginDependencies(false, plugin)
+                : plugins.pluginDependencies(false, plugin);
+        if (dependencies != null) {
+            Dependency dependency = target.dependency();
+            dependencies.updateDependency(
+                    false,
+                    Coordinates.of(
+                            dependency.getGroupId(),
+                            dependency.getArtifactId(),
+                            version,
+                            dependency.getClassifier(),
+                            dependency.getType()));
+        }
+    }
+
+    /**
+     * Returns the property name if version is a plain <code>${property}</code> reference, {@code null} otherwise.
+     */
+    private static String propertyName(String version) {
+        return version.startsWith("${") && version.indexOf('}') == version.length() - 1
+                ? version.substring(2, version.length() - 1)
+                : null;
     }
 }

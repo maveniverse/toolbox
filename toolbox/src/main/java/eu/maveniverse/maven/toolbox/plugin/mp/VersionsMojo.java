@@ -181,7 +181,8 @@ public class VersionsMojo extends MPPluginMojoSupport {
             List<Artifact> coreExtensionsUpdates =
                     toolboxCommando.calculateUpdates(coreExtensions.getData().orElseThrow(), artifactVersionSelector);
             if (!coreExtensionsUpdates.isEmpty()) {
-                try (ToolboxCommando.EditSession editSession = toolboxCommando.createEditSession(extensionsXml)) {
+                try (ToolboxCommando.EditSession editSession =
+                        toolboxCommando.createEditSession(extensionsXml, dryRun)) {
                     toolboxCommando.editExtensions(
                             editSession, ToolboxCommando.Op.UPDATE, coreExtensionsUpdates::stream);
                 }
@@ -218,7 +219,7 @@ public class VersionsMojo extends MPPluginMojoSupport {
                     || !managedDependenciesUpdates.isEmpty()
                     || !dependenciesUpdates.isEmpty()) {
                 try (ToolboxCommando.EditSession editSession = toolboxCommando.createEditSession(
-                        mavenProject.getModel().getPomFile().toPath())) {
+                        mavenProject.getModel().getPomFile().toPath(), dryRun)) {
                     if (parentsUpdates.get() != null && !parentsUpdates.get().isEmpty()) {
                         toolboxCommando.editPom(
                                 editSession,

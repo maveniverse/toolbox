@@ -48,10 +48,9 @@ public class NewSubProject extends HelloProjectMojoSupport {
         if (!force && Files.exists(subProjectArtifact.getPath())) {
             throw new IllegalStateException("pom.xml already exists in this directory; use --force to overwrite it");
         }
-        Files.createDirectories(subProjectArtifact.getPath().getParent());
         // create POM from scratch
         try (ToolboxCommando.EditSession editSession =
-                getToolboxCommando().createEditSession(subProjectArtifact.getPath())) {
+                getToolboxCommando().createEditSession(subProjectArtifact.getPath(), dryRun)) {
             editSession.edit(p -> Files.writeString(
                     p,
                     PomSuppliers.empty400(
@@ -70,7 +69,7 @@ public class NewSubProject extends HelloProjectMojoSupport {
             }));
         }
         // add subproject to parent
-        try (ToolboxCommando.EditSession editSession = getToolboxCommando().createEditSession(getRootPom())) {
+        try (ToolboxCommando.EditSession editSession = getToolboxCommando().createEditSession(getRootPom(), dryRun)) {
             getToolboxCommando()
                     .editPom(
                             editSession,

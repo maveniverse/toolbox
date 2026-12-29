@@ -132,7 +132,7 @@ public class LockPluginVersionsMojo extends MPPluginMojoSupport {
                     .toList();
             if (!pluginsUpdates.isEmpty()) {
                 try (ToolboxCommando.EditSession editSession = toolboxCommando.createEditSession(
-                        mavenProject.getModel().getPomFile().toPath())) {
+                        mavenProject.getModel().getPomFile().toPath(), dryRun)) {
                     toolboxCommando.editPom(
                             editSession,
                             ToolboxCommando.PomOpSubject.MANAGED_PLUGINS,
@@ -141,7 +141,7 @@ public class LockPluginVersionsMojo extends MPPluginMojoSupport {
                 }
                 for (MavenProject project : mavenSession.getProjects()) {
                     try (ToolboxCommando.EditSession editSession = toolboxCommando.createEditSession(
-                            project.getModel().getPomFile().toPath())) {
+                            project.getModel().getPomFile().toPath(), dryRun)) {
                         toolboxCommando.editPom(editSession, toConsumers(pluginsUpdates));
                     }
                 }

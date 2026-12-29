@@ -62,6 +62,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.text.CharacterIterator;
@@ -2147,7 +2148,27 @@ public class ToolboxCommandoImpl implements ToolboxCommando {
     // POM editing
 
     @Override
-    public EditSession createEditSession(Path pom) throws IOException {
+    public EditSession createEditSession(Path pom, boolean dryRun) throws IOException {
+        if (dryRun) {
+            FileUtils.TempFile tempFile = FileUtils.newTempFile();
+            if (Files.exists(pom)) {
+                Files.copy(pom, tempFile.getPath(), StandardCopyOption.REPLACE_EXISTING);
+            } else {
+                Files.delete(tempFile.getPath()); // editors create content if file does not exist
+            }
+            return new EditSession() {
+                @Override
+                public void edit(Editor editor) throws IOException {
+                    editor.accept(tempFile.getPath());
+                }
+
+                @Override
+                public void close() throws IOException {
+                    tempFile.close();
+                    output.tell("Dry run: {} left unchanged", pom);
+                }
+            };
+        }
         return new EditSession() {
             private final FileUtils.CollocatedTempFile ctf = FileUtils.newTempFile(pom, true);
             private final AtomicBoolean failed = new AtomicBoolean(false);

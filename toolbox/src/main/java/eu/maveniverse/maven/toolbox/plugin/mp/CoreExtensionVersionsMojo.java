@@ -105,7 +105,8 @@ public class CoreExtensionVersionsMojo extends MPMojoSupport {
             List<Artifact> extensionsUpdates =
                     toolboxCommando.calculateUpdates(extensions.getData().orElseThrow(), artifactVersionSelector);
             if (!extensionsUpdates.isEmpty()) {
-                try (ToolboxCommando.EditSession editSession = toolboxCommando.createEditSession(extensionsXml)) {
+                try (ToolboxCommando.EditSession editSession =
+                        toolboxCommando.createEditSession(extensionsXml, dryRun)) {
                     toolboxCommando.editExtensions(editSession, ToolboxCommando.Op.UPDATE, extensionsUpdates::stream);
                 }
             }

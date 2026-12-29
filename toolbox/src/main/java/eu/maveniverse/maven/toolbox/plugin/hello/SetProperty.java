@@ -46,11 +46,7 @@ public class SetProperty extends HelloProjectMojoSupport {
 
     @Override
     protected Result<Boolean> doExecute() throws Exception {
-        if (dryRun) {
-            getOutput().tell("Dry run: not setting property {}", name);
-            return Result.success(Boolean.TRUE);
-        }
-        try (ToolboxCommando.EditSession editSession = getToolboxCommando().createEditSession(getRootPom())) {
+        try (ToolboxCommando.EditSession editSession = getToolboxCommando().createEditSession(getRootPom(), dryRun)) {
             getToolboxCommando().editPom(editSession, List.of(s -> {
                 if (!onlyIfMissing || !hasProperty(s)) {
                     s.properties().updateProperty(true, name, value);

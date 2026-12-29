@@ -217,8 +217,8 @@ public class VersionsMojo extends MPPluginMojoSupport {
                     || !pluginDependenciesUpdates.isEmpty()
                     || !managedDependenciesUpdates.isEmpty()
                     || !dependenciesUpdates.isEmpty()) {
-                try (ToolboxCommando.EditSession editSession =
-                        toolboxCommando.createEditSession(mavenProject.getFile().toPath())) {
+                try (ToolboxCommando.EditSession editSession = toolboxCommando.createEditSession(
+                        mavenProject.getModel().getPomFile().toPath())) {
                     if (parentsUpdates.get() != null && !parentsUpdates.get().isEmpty()) {
                         toolboxCommando.editPom(
                                 editSession,

@@ -51,8 +51,8 @@ public class SetVersionMojo extends MPMojoSupport {
 
         Result<Boolean> result = Result.success(true);
         for (MavenProject project : mavenSession.getProjects()) {
-            try (ToolboxCommando.EditSession editSession =
-                    toolboxCommando.createEditSession(project.getFile().toPath())) {
+            try (ToolboxCommando.EditSession editSession = toolboxCommando.createEditSession(
+                    project.getModel().getPomFile().toPath())) {
                 result = toolboxCommando.editPom(editSession, transformers);
             }
             if (!result.isSuccess()) {

@@ -7,6 +7,7 @@
  */
 package eu.maveniverse.maven.toolbox.plugin.mp;
 
+import eu.maveniverse.domtrip.maven.PomEditor;
 import eu.maveniverse.maven.toolbox.plugin.MPPluginMojoSupport;
 import eu.maveniverse.maven.toolbox.shared.ArtifactMatcher;
 import eu.maveniverse.maven.toolbox.shared.ArtifactVersionMatcher;
@@ -16,6 +17,7 @@ import eu.maveniverse.maven.toolbox.shared.Result;
 import eu.maveniverse.maven.toolbox.shared.ToolboxCommando;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 import org.apache.maven.plugins.annotations.Mojo;
 import org.apache.maven.plugins.annotations.Parameter;
 import org.eclipse.aether.artifact.Artifact;
@@ -27,7 +29,7 @@ import org.eclipse.aether.version.Version;
 @Mojo(name = "plugin-versions", threadSafe = true)
 public class PluginVersionsMojo extends MPPluginMojoSupport {
     /**
-     * The plugin matcher spec.
+     * The artifact matcher spec, applied to plugins and plugin dependencies.
      */
     @Parameter(property = "artifactMatcherSpec", defaultValue = "any()")
     private String artifactMatcherSpec;
@@ -91,6 +93,17 @@ public class PluginVersionsMojo extends MPPluginMojoSupport {
                 artifactVersionSelector,
                 parseDuration(cooldown));
 
+        List<PluginDependency> pluginDependencies = projectPluginDependencies(profiles);
+        Result<Map<Artifact, List<Version>>> pluginDependencyVersions = toolboxCommando.versions(
+                "plugin dependencies",
+                () -> pluginDependencies.stream()
+                        .map(PluginDependency::artifact)
+                        .distinct()
+                        .filter(artifactMatcher),
+                artifactVersionMatcher,
+                artifactVersionSelector,
+                parseDuration(cooldown));
+
         if (apply) {
             Map<String, List<Artifact>> managedPluginsUpdates = calculatePluginUpdatesPerScope(
                     toolboxCommando,
@@ -99,7 +112,12 @@ public class PluginVersionsMojo extends MPPluginMojoSupport {
                     artifactVersionSelector);
             Map<String, List<Artifact>> pluginsUpdates = calculatePluginUpdatesPerScope(
                     toolboxCommando, plugins.getData().orElseThrow(), pluginsPerScope, artifactVersionSelector);
-            if (!managedPluginsUpdates.isEmpty() || !pluginsUpdates.isEmpty()) {
+            List<Consumer<PomEditor>> pluginDependenciesUpdates = pluginDependencyUpdates(
+                    toolboxCommando,
+                    pluginDependencyVersions.getData().orElseThrow(),
+                    pluginDependencies,
+                    artifactVersionSelector);
+            if (!managedPluginsUpdates.isEmpty() || !pluginsUpdates.isEmpty() || !pluginDependenciesUpdates.isEmpty()) {
                 try (ToolboxCommando.EditSession editSession = toolboxCommando.createEditSession(
                         mavenProject.getModel().getPomFile().toPath())) {
                     // Apply updates per scope so profile-declared plugins are updated in the right place.
@@ -110,6 +128,9 @@ public class PluginVersionsMojo extends MPPluginMojoSupport {
                             ToolboxCommando.PomOpSubject.MANAGED_PLUGINS);
                     applyPluginUpdatesPerScope(
                             toolboxCommando, editSession, pluginsUpdates, ToolboxCommando.PomOpSubject.PLUGINS);
+                    if (!pluginDependenciesUpdates.isEmpty()) {
+                        toolboxCommando.editPom(editSession, pluginDependenciesUpdates);
+                    }
                 }
             }
         }

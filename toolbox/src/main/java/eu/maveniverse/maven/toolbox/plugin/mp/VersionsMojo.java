@@ -9,6 +9,7 @@ package eu.maveniverse.maven.toolbox.plugin.mp;
 
 import static eu.maveniverse.maven.toolbox.shared.internal.domtrip.DOMTripUtils.toDomTrip;
 
+import eu.maveniverse.domtrip.maven.PomEditor;
 import eu.maveniverse.maven.toolbox.plugin.MPPluginMojoSupport;
 import eu.maveniverse.maven.toolbox.shared.ArtifactMatcher;
 import eu.maveniverse.maven.toolbox.shared.ArtifactVersionMatcher;
@@ -22,6 +23,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 import org.apache.maven.plugins.annotations.Mojo;
 import org.apache.maven.plugins.annotations.Parameter;
@@ -150,6 +152,16 @@ public class VersionsMojo extends MPPluginMojoSupport {
                 artifactVersionSelector,
                 parseDuration(cooldown));
 
+        List<PluginDependency> pluginDependencies = projectPluginDependencies(profiles);
+        Result<Map<Artifact, List<Version>>> pluginDependencyVersions = toolboxCommando.versions(
+                "plugin dependencies",
+                () -> pluginDependencies.stream()
+                        .map(PluginDependency::artifact)
+                        .distinct(),
+                artifactVersionMatcher,
+                artifactVersionSelector,
+                parseDuration(cooldown));
+
         Result<Map<Artifact, List<Version>>> managedDependencies = toolboxCommando.versions(
                 "managed dependencies",
                 () -> projectManagedDependenciesAsResolutionRoots(effective, DependencyMatcher.any()).stream()
@@ -193,10 +205,16 @@ public class VersionsMojo extends MPPluginMojoSupport {
                     artifactVersionSelector);
             Map<String, List<Artifact>> pluginsUpdates = calculatePluginUpdatesPerScope(
                     toolboxCommando, plugins.getData().orElseThrow(), pluginsPerScope, artifactVersionSelector);
+            List<Consumer<PomEditor>> pluginDependenciesUpdates = pluginDependencyUpdates(
+                    toolboxCommando,
+                    pluginDependencyVersions.getData().orElseThrow(),
+                    pluginDependencies,
+                    artifactVersionSelector);
             if ((parentsUpdates.get() != null && !parentsUpdates.get().isEmpty())
                     || !extensionUpdates.isEmpty()
                     || !managedPluginsUpdates.isEmpty()
                     || !pluginsUpdates.isEmpty()
+                    || !pluginDependenciesUpdates.isEmpty()
                     || !managedDependenciesUpdates.isEmpty()
                     || !dependenciesUpdates.isEmpty()) {
                 try (ToolboxCommando.EditSession editSession = toolboxCommando.createEditSession(
@@ -224,6 +242,9 @@ public class VersionsMojo extends MPPluginMojoSupport {
                             ToolboxCommando.PomOpSubject.MANAGED_PLUGINS);
                     applyPluginUpdatesPerScope(
                             toolboxCommando, editSession, pluginsUpdates, ToolboxCommando.PomOpSubject.PLUGINS);
+                    if (!pluginDependenciesUpdates.isEmpty()) {
+                        toolboxCommando.editPom(editSession, pluginDependenciesUpdates);
+                    }
                     if (!managedDependenciesUpdates.isEmpty()) {
                         toolboxCommando.editPom(
                                 editSession,

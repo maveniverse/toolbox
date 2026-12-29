@@ -7,6 +7,8 @@
  */
 String buildLog = new File(basedir, 'build.log').text
 assert !buildLog.contains('ERROR')
+assert buildLog.contains('org.maveniverse.maven.toolbox.it.versions:fourth:jar:some:1.0')
+assert buildLog.contains('property project.version is not defined in this POM')
 
 String pom = new File(basedir, 'pom.xml').text
 String expectedPom = new File(basedir, 'expected-pom.xml').text

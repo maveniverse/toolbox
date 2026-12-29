@@ -121,10 +121,9 @@ public abstract class MPMojoSupport extends MojoSupport {
                                 .getArtifactHandler(dependency.getType())
                                 .getExtension() + ":" + dependency.getVersion()
                 : dependency.getGroupId() + ":" + dependency.getArtifactId() + ":"
-                        + dependency.getClassifier() + ":"
                         + artifactHandlerManager
                                 .getArtifactHandler(dependency.getType())
-                                .getExtension() + ":" + dependency.getVersion();
+                                .getExtension() + ":" + dependency.getClassifier() + ":" + dependency.getVersion();
     }
 
     protected List<ResolutionRoot> projectManagedDependenciesAsResolutionRoots(

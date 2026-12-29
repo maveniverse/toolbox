@@ -35,6 +35,12 @@
                             <artifactId>first</artifactId>
                             <version>${first.version}</version>
                         </dependency>
+                        <!-- property not defined in this POM; must be left alone -->
+                        <dependency>
+                            <groupId>org.maveniverse.maven.toolbox.it.versions</groupId>
+                            <artifactId>fourth</artifactId>
+                            <version>${project.version}</version>
+                        </dependency>
                     </dependencies>
                 </plugin>
             </plugins>
@@ -64,7 +70,7 @@
         <profile>
             <id>extra</id>
             <properties>
-                <first.version>1.0</first.version>
+                <first.version>2.0</first.version>
             </properties>
             <build>
                 <plugins>

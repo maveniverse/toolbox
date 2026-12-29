@@ -644,7 +644,7 @@ public abstract class MPPluginMojoSupport extends MPMojoSupport {
         return result;
     }
 
-    private static void updatePluginDependency(PomEditor editor, PluginDependency target, String version) {
+    private void updatePluginDependency(PomEditor editor, PluginDependency target, String version) {
         // DomTrip would replace the property reference with literal version
         String property = propertyName(target.dependency().getVersion());
         if (property != null) {
@@ -658,7 +658,15 @@ public abstract class MPPluginMojoSupport extends MPMojoSupport {
                     return;
                 }
             }
-            editor.properties().updateProperty(false, property, version);
+            if (!editor.properties().updateProperty(false, property, version)) {
+                getOutput()
+                        .warn(
+                                "Skipping update of dependency {} of plugin {} to {}: property {} is not defined in this POM",
+                                target.artifact(),
+                                target.plugin().getKey(),
+                                version,
+                                property);
+            }
             return;
         }
         PomEditor.Plugins plugins =

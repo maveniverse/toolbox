@@ -358,7 +358,7 @@
       <dependency>
         <groupId>eu.maveniverse.maven.shared</groupId>
         <artifactId>core</artifactId>
-        <version>0.2.7</version>
+        <version>0.2.8</version>
       </dependency>
 
       <!-- hc4 -->

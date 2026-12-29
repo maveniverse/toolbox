@@ -131,8 +131,8 @@ public class LockPluginVersionsMojo extends MPPluginMojoSupport {
                     .filter(a -> !conflicts.containsKey(ArtifactIdUtils.toVersionlessId(a)))
                     .toList();
             if (!pluginsUpdates.isEmpty()) {
-                try (ToolboxCommando.EditSession editSession =
-                        toolboxCommando.createEditSession(mavenProject.getFile().toPath())) {
+                try (ToolboxCommando.EditSession editSession = toolboxCommando.createEditSession(
+                        mavenProject.getModel().getPomFile().toPath())) {
                     toolboxCommando.editPom(
                             editSession,
                             ToolboxCommando.PomOpSubject.MANAGED_PLUGINS,
@@ -140,8 +140,8 @@ public class LockPluginVersionsMojo extends MPPluginMojoSupport {
                             pluginsUpdates::stream);
                 }
                 for (MavenProject project : mavenSession.getProjects()) {
-                    try (ToolboxCommando.EditSession editSession =
-                            toolboxCommando.createEditSession(project.getFile().toPath())) {
+                    try (ToolboxCommando.EditSession editSession = toolboxCommando.createEditSession(
+                            project.getModel().getPomFile().toPath())) {
                         toolboxCommando.editPom(editSession, toConsumers(pluginsUpdates));
                     }
                 }

@@ -78,8 +78,8 @@ public class ExtensionVersionsMojo extends MPPluginMojoSupport {
             List<Artifact> extensionUpdates =
                     toolboxCommando.calculateUpdates(extensions.getData().orElseThrow(), artifactVersionSelector);
             if (!extensionUpdates.isEmpty()) {
-                try (ToolboxCommando.EditSession editSession =
-                        toolboxCommando.createEditSession(mavenProject.getFile().toPath())) {
+                try (ToolboxCommando.EditSession editSession = toolboxCommando.createEditSession(
+                        mavenProject.getModel().getPomFile().toPath())) {
                     toolboxCommando.editPom(
                             editSession,
                             ToolboxCommando.PomOpSubject.EXTENSIONS,

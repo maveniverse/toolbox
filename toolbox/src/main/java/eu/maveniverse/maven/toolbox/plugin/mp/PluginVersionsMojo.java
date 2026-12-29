@@ -100,8 +100,8 @@ public class PluginVersionsMojo extends MPPluginMojoSupport {
             Map<String, List<Artifact>> pluginsUpdates = calculatePluginUpdatesPerScope(
                     toolboxCommando, plugins.getData().orElseThrow(), pluginsPerScope, artifactVersionSelector);
             if (!managedPluginsUpdates.isEmpty() || !pluginsUpdates.isEmpty()) {
-                try (ToolboxCommando.EditSession editSession =
-                        toolboxCommando.createEditSession(mavenProject.getFile().toPath())) {
+                try (ToolboxCommando.EditSession editSession = toolboxCommando.createEditSession(
+                        mavenProject.getModel().getPomFile().toPath())) {
                     // Apply updates per scope so profile-declared plugins are updated in the right place.
                     applyPluginUpdatesPerScope(
                             toolboxCommando,

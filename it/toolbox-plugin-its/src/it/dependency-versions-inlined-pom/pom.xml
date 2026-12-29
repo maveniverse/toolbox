@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+
+    Copyright (c) 2023-2026 Maveniverse Org.
+    All rights reserved. This program and the accompanying materials
+    are made available under the terms of the Eclipse Public License v2.0
+    which accompanies this distribution, and is available at
+    https://www.eclipse.org/legal/epl-v20.html
+
+-->
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+    <modelVersion>4.0.0</modelVersion>
+    <groupId>org.maveniverse.maven.toolbox.it</groupId>
+    <artifactId>dependency-versions-inlined-pom</artifactId>
+    <!-- makes Nisse replace the project POM file with a temporary, inlined one -->
+    <version>1.0.0-${nisse.os.name}</version>
+    <dependencies>
+        <dependency>
+            <groupId>org.maveniverse.maven.toolbox.it.versions</groupId>
+            <artifactId>fourth</artifactId>
+            <version>1.0</version>
+        </dependency>
+    </dependencies>
+    <repositories>
+        <repository>
+            <id>my-repo</id>
+            <url>file:${basedir}/my-repo</url>
+            <releases>
+                <checksumPolicy>warn</checksumPolicy>
+                <enabled>true</enabled>
+            </releases>
+            <snapshots>
+                <enabled>false</enabled>
+            </snapshots>
+        </repository>
+    </repositories>
+</project>

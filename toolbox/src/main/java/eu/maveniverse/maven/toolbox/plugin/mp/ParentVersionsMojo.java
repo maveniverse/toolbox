@@ -86,8 +86,8 @@ public class ParentVersionsMojo extends MPPluginMojoSupport {
             List<Artifact> parentsUpdates =
                     toolboxCommando.calculateUpdates(parents.getData().orElseThrow(), artifactVersionSelector);
             if (!parentsUpdates.isEmpty()) {
-                try (ToolboxCommando.EditSession editSession =
-                        toolboxCommando.createEditSession(mavenProject.getFile().toPath())) {
+                try (ToolboxCommando.EditSession editSession = toolboxCommando.createEditSession(
+                        mavenProject.getModel().getPomFile().toPath())) {
                     if (!parentsUpdates.isEmpty()) {
                         toolboxCommando.editPom(
                                 editSession,

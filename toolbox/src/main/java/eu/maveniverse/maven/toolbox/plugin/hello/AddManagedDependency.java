@@ -32,7 +32,7 @@ public class AddManagedDependency extends HelloProjectMojoSupport {
     @Override
     protected Result<Boolean> doExecute() throws Exception {
         Artifact dependency = toDependencyArtifact(gav);
-        try (ToolboxCommando.EditSession editSession = getToolboxCommando().createEditSession(getRootPom())) {
+        try (ToolboxCommando.EditSession editSession = getToolboxCommando().createEditSession(getRootPom(), dryRun)) {
             getToolboxCommando()
                     .editPom(
                             editSession,

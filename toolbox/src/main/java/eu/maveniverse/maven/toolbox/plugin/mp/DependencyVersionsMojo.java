@@ -93,7 +93,7 @@ public class DependencyVersionsMojo extends MPMojoSupport {
                     toolboxCommando.calculateUpdates(dependencies.getData().orElseThrow(), artifactVersionSelector);
             if (!managedDependenciesUpdates.isEmpty() || !dependenciesUpdates.isEmpty()) {
                 try (ToolboxCommando.EditSession editSession = toolboxCommando.createEditSession(
-                        mavenProject.getModel().getPomFile().toPath())) {
+                        mavenProject.getModel().getPomFile().toPath(), dryRun)) {
                     if (!managedDependenciesUpdates.isEmpty()) {
                         toolboxCommando.editPom(
                                 editSession,

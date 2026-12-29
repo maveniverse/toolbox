@@ -616,7 +616,21 @@ public interface ToolboxCommando extends Closeable {
         void edit(Editor editor) throws IOException;
     }
 
-    EditSession createEditSession(Path path) throws IOException;
+    /**
+     * Creates edit session for given file, that is never dry run.
+     *
+     * @deprecated Use {@link #createEditSession(Path, boolean)} instead.
+     */
+    @Deprecated
+    default EditSession createEditSession(Path path) throws IOException {
+        return createEditSession(path, false);
+    }
+
+    /**
+     * Creates edit session for given file. If {@code dryRun}, a temporary copy is edited and discarded, and nothing is
+     * written next to the given file.
+     */
+    EditSession createEditSession(Path path, boolean dryRun) throws IOException;
 
     /**
      * Calculates list of "latest" artifacts based on {@link #versions(String, Source, Predicate, BiFunction)} query result

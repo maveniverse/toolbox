@@ -87,7 +87,7 @@ public class GavListAvailablePluginsMojo extends GavMojoSupport {
                         getToolboxCommando().parseArtifactVersionSelectorSpec(artifactVersionSelectorSpec),
                         getToolboxCommando().parseArtifactVersionMatcherSpec(artifactVersionMatcherSpec));
         if (result.isSuccess() && toPom != null) {
-            try (ToolboxCommando.EditSession es = getToolboxCommando().createEditSession(toPom.toPath())) {
+            try (ToolboxCommando.EditSession es = getToolboxCommando().createEditSession(toPom.toPath(), dryRun)) {
                 getToolboxCommando()
                         .editPom(
                                 es,

@@ -53,7 +53,7 @@ public class RemoveCoreExtension extends HelloProjectMojoSupport {
             extensionsXml = toolboxCommando.extensionsPath(extensionsScope);
         }
 
-        try (ToolboxCommando.EditSession editSession = getToolboxCommando().createEditSession(extensionsXml)) {
+        try (ToolboxCommando.EditSession editSession = getToolboxCommando().createEditSession(extensionsXml, dryRun)) {
             toolboxCommando.editExtensions(editSession, ToolboxCommando.Op.DELETE, List.of(extension)::stream);
         }
         return Result.success(Boolean.TRUE);

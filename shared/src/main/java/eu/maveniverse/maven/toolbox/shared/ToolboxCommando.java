@@ -616,6 +616,12 @@ public interface ToolboxCommando extends Closeable {
         void edit(Editor editor) throws IOException;
     }
 
+    /**
+     * Creates edit session for given file, that is never dry run.
+     *
+     * @deprecated Use {@link #createEditSession(Path, boolean)} instead.
+     */
+    @Deprecated
     default EditSession createEditSession(Path path) throws IOException {
         return createEditSession(path, false);
     }

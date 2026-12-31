@@ -265,6 +265,7 @@
                   <exclude>org.codehaus.plexus:plexus-utils</exclude>
                   <exclude>org.codehaus.plexus:plexus-xml</exclude>
                   <exclude>commons-codec:commons-codec</exclude>
+                  <exclude>org.slf4j:jcl-over-slf4j</exclude>
                   <exclude>org.apache.commons:commons-lang3</exclude>
                   <exclude>com.google.code.gson:gson</exclude>
                   <exclude>com.google.errorprone:error_prone_annotations</exclude>

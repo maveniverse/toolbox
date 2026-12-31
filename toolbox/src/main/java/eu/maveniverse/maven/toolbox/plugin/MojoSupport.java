@@ -295,6 +295,8 @@ public abstract class MojoSupport extends AbstractMojo
         } else if (debug) {
             System.setProperty("org.slf4j.simpleLogger.defaultLogLevel", "DEBUG");
         }
+        // redirect ANY resolver logging to stderr; leave stdout pristine for commands
+        System.setProperty("org.slf4j.simpleLogger.logFile", "System.err");
         boolean seeded = contextMapRef.compareAndSet(null, new HashMap<>());
         getOrCreate(Runtime.class, Runtimes.INSTANCE::getRuntime);
         getOrCreate(Context.class, () -> get(Runtime.class).create(createCLIContextOverrides()));
